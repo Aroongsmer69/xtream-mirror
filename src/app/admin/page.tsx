@@ -20,18 +20,19 @@ export default function AdminPage() {
     }
   }, []);
 
-  const login = () => {
-    if (inputPass === ADMIN_PASS) {
-      document.cookie = 'admin_auth=1; path=/; max-age=604800; SameSite=Strict';
-      setIsAuth(true);
-      fetchConfig();
-    } else {
-      setStatus('Wrong password');
-    }
-  };
+ const login = () => {
+  if (inputPass === ADMIN_PASS) {
+    // Instead of cookie, we'll use localStorage or just query param for fetches
+    localStorage.setItem('adminSecret', 'true'); // simple flag
+    setIsAuth(true);
+    fetchConfig();
+  } else {
+    setStatus('Wrong password');
+  }
+};
 
   const fetchConfig = async () => {
-    const res = await fetch('/api/admin/config');
+    const res = await fetch('/api/admin/config?auth=true');
     if (res.ok) {
       const d = await res.json();
       setUrl(d.url || '');
@@ -41,7 +42,7 @@ export default function AdminPage() {
   };
 
   const saveConfig = async () => {
-    const res = await fetch('/api/admin/config', {
+    const res = await fetch('/api/admin/config?auth=true', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, username, password }),
