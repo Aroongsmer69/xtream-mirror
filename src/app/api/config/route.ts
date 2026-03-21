@@ -2,18 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUpstreamConfig, saveUpstreamConfig } from '@/lib/configStore';
 
 export async function GET(req: NextRequest) {
-  // Debug: log what Vercel actually receives
   const cookieValue = req.cookies.get('admin_auth')?.value;
-  console.log('[ADMIN GET] Received cookie admin_auth:', cookieValue || 'MISSING');
+  console.log('GET admin/config - Cookie admin_auth:', cookieValue); // ← debug log
 
-  // Also check header as fallback (some Vercel setups strip cookies)
-  const authHeader = req.headers.get('x-admin-auth');
-
-  if (cookieValue !== '1' && authHeader !== '1') {
-    return NextResponse.json(
-      { error: 'Unauthorized - missing or invalid authentication' },
-      { status: 401 }
-    );
+  if (cookieValue !== '1') {
+    return NextResponse.json({ error: 'Unauthorized - no valid cookie' }, { status: 401 });
   }
 
   const config = await getUpstreamConfig();
@@ -21,18 +14,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // Debug: log incoming cookie
   const cookieValue = req.cookies.get('admin_auth')?.value;
-  console.log('[ADMIN POST] Received cookie admin_auth:', cookieValue || 'MISSING');
+  console.log('POST admin/config - Cookie admin_auth:', cookieValue); // ← debug log
 
-  // Fallback to custom header
-  const authHeader = req.headers.get('x-admin-auth');
-
-  if (cookieValue !== '1' && authHeader !== '1') {
-    return NextResponse.json(
-      { error: 'Unauthorized - missing or invalid authentication' },
-      { status: 401 }
-    );
+  if (cookieValue !== '1') {
+    return NextResponse.json({ error: 'Unauthorized - no valid cookie' }, { status: 401 });
   }
 
   try {
@@ -44,9 +30,9 @@ export async function POST(req: NextRequest) {
     }
 
     await saveUpstreamConfig({ url, username, password });
-    return NextResponse.json({ success: true, message: 'Upstream settings saved' });
+    return NextResponse.json({ success: true, message: 'Upstream updated' });
   } catch (err) {
-    console.error('[ADMIN SAVE ERROR]:', err);
-    return NextResponse.json({ error: 'Failed to save - check server logs' }, { status: 500 });
+    console.error('Save error:', err);
+    return NextResponse.json({ error: 'Failed to save configuration' }, { status: 500 });
   }
 }
