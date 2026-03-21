@@ -23,7 +23,7 @@ export async function getUpstreamConfig(): Promise<UpstreamConfig> {
     console.error('Redis read error:', err);
   }
 
-  // Fallback to env vars if nothing stored or error
+  // Fallback to env vars if nothing in Redis or error
   return {
     url: process.env.UPSTREAM_URL || 'http://fallback:8080',
     username: process.env.UPSTREAM_USERNAME || 'fallback',
@@ -32,5 +32,5 @@ export async function getUpstreamConfig(): Promise<UpstreamConfig> {
 }
 
 export async function saveUpstreamConfig(config: UpstreamConfig): Promise<void> {
-  await redis.set(CONFIG_KEY, config, { ex: 7776000 }); // ~90 days
+  await redis.set(CONFIG_KEY, config, { ex: 7776000 }); // ~90 days expiry
 }
