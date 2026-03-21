@@ -1,4 +1,9 @@
-import { kv } from '@vercel/kv';
+import { Redis } from '@upstash/redis';
+
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL!,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+});
 
 const CONFIG_KEY = 'iptv:upstream';
 
@@ -10,13 +15,15 @@ export type UpstreamConfig = {
 
 export async function getUpstreamConfig(): Promise<UpstreamConfig> {
   try {
-    const stored = await kv.get<UpstreamConfig>(CONFIG_KEY);
+    const stored = await redis.get<UpstreamConfig>(CONFIG_KEY);
     if (stored && stored.url && stored.username && stored.password) {
       return stored;
     }
   } catch (err) {
-    console.error('KV read error:', err);
+    console.error('Redis read error:', err);
   }
+
+  // Fallback to env vars if nothing stored or error
   return {
     url: process.env.UPSTREAM_URL || 'http://fallback:8080',
     username: process.env.UPSTREAM_USERNAME || 'fallback',
@@ -25,5 +32,5 @@ export async function getUpstreamConfig(): Promise<UpstreamConfig> {
 }
 
 export async function saveUpstreamConfig(config: UpstreamConfig): Promise<void> {
-  await kv.set(CONFIG_KEY, config, { ex: 7776000 });
+  await redis.set(CONFIG_KEY, config, { ex: 7776000 }); // ~90 days
 }
