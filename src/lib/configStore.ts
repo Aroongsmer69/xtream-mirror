@@ -8,9 +8,9 @@ export type UpstreamConfig = {
 
 export async function getUpstreamConfig(): Promise<UpstreamConfig> {
   return {
-    url: 'http://your-real-provider-ip-or-domain:8080',      // ← CHANGE THIS
-    username: 'real-username-here',                         // ← CHANGE THIS
-    password: 'real-password-here',                         // ← CHANGE THIS
+    url: 'http://smarter8k.ru',      // ← CHANGE THIS
+    username: '2a87b0e4d8e1',                         // ← CHANGE THIS
+    password: '5071587020',                         // ← CHANGE THIS
   };
 }
 
