@@ -1,4 +1,4 @@
-// No database – hardcoded values (change here and commit)
+// No databases – hardcoded values (change here and commit)
 
 export type UpstreamConfig = {
   url: string;
