@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUpstreamConfig, saveUpstreamConfig } from '@/lib/configStore';
 
 export async function GET(req: NextRequest) {
-  // Simple cookie check – must match what the admin page sets
-  if (req.cookies.get('admin_auth')?.value !== '1') {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const cookieValue = req.cookies.get('admin_auth')?.value;
+  console.log('GET admin/config - Cookie admin_auth:', cookieValue); // ← debug log
+
+  if (cookieValue !== '1') {
+    return NextResponse.json({ error: 'Unauthorized - no valid cookie' }, { status: 401 });
   }
 
   const config = await getUpstreamConfig();
@@ -12,8 +14,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (req.cookies.get('admin_auth')?.value !== '1') {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const cookieValue = req.cookies.get('admin_auth')?.value;
+  console.log('POST admin/config - Cookie admin_auth:', cookieValue); // ← debug log
+
+  if (cookieValue !== '1') {
+    return NextResponse.json({ error: 'Unauthorized - no valid cookie' }, { status: 401 });
   }
 
   try {
