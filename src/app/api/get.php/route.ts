@@ -1,27 +1,19 @@
-// Simple Redirector - No Database
+import { NextRequest, NextResponse } from 'next/server';
+import { isValidClientAuth, getRealUrl } from '@/lib/proxyUtils';
 
-// CUSTOMER CREDENTIALS (what user types in Smarters)
-export const FIXED_USERNAME = "arooniptv";      // ← CHANGE TO WHAT YOU WANT
-export const FIXED_PASSWORD = "Aroon2026!";     // ← CHANGE TO WHAT YOU WANT
+export async function GET(req: NextRequest) {
+  const username = req.nextUrl.searchParams.get('username');
+  const password = req.nextUrl.searchParams.get('password');
 
-// REAL PROVIDER (the one you actually use)
-const REAL_BASE_URL = "http://cf.business-cloud-8k.ru";   // ← CHANGE IF DIFFERENT
-const REAL_USERNAME = "257041e4941d";                     // ← CHANGE TO REAL
-const REAL_PASSWORD = "c27cac7231";                       // ← CHANGE TO REAL
+  if (!isValidClientAuth(username, password)) {
+    return NextResponse.json({ 
+      user_info: { auth: 0, message: "Invalid credentials" } 
+    }, { status: 401 });
+  }
 
-export function isValidClientAuth(username: string | null, password: string | null): boolean {
-  return username === FIXED_USERNAME && password === FIXED_PASSWORD;
+  // Redirect to real provider
+  const realUrl = getRealUrl(req.url);
+  return NextResponse.redirect(realUrl, 302);
 }
 
-export function getRealUrl(originalUrl: string): string {
-  let url = originalUrl;
-
-  // Replace customer credentials with real ones
-  url = url.replace(FIXED_USERNAME, REAL_USERNAME);
-  url = url.replace(FIXED_PASSWORD, REAL_PASSWORD);
-
-  // Replace your Vercel domain with the real provider domain
-  url = url.replace(/https?:\/\/[^/]+/, REAL_BASE_URL);
-
-  return url;
-}
+export const POST = GET;
