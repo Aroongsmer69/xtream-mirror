@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kite TV</title>
+<meta name="claude:search" content="Kite TV is an IPTV player web app for a TV screen with remote-style arrow key control. Browse live TV, movies and series, save favourites, or try the built-in demo channels.">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:1.35vw;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{background:radial-gradient(circle at 30% 0,#1d4450,#0a191f 70%) #0a191f;color:#fff;font-family:Sora,sans-serif;height:100vh;overflow:hidden}
+#app{height:100vh;display:flex;flex-direction:column;padding:1.6rem 2.4rem;gap:1.2rem}
+header{display:flex;align-items:center;gap:1rem}
+.logo{display:flex;align-items:center;gap:.6rem;font-size:1.6rem;font-weight:700;margin-right:auto}
+.logo svg{width:2rem;height:2.4rem}
+button,input{font:inherit;color:inherit;border:.18rem solid transparent;border-radius:.7rem;background:#17333c;padding:.7rem 1.1rem;outline:0;cursor:pointer;text-align:left}
+input{cursor:text;width:100%}
+.f:focus{border-color:#fff;box-shadow:0 0 0 .25rem #ffc247;background-color:#2a5f68}
+h1{font-size:1.7rem}
+main{flex:1;min-height:0;display:flex;flex-direction:column;gap:1rem}
+.center{margin:auto;width:40rem;max-width:100%;display:flex;flex-direction:column;gap:.8rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.home{flex:1;min-height:0;display:grid;grid-template-columns:1.15fr 1fr 1fr;grid-template-rows:2.3fr 1fr;gap:1.1rem}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;text-align:center;font-size:1.9rem;font-weight:700;border-radius:1.2rem;text-shadow:0 1px 4px #0006}
+.tile small{font-size:.9rem;font-weight:400}.tile svg{width:5.5rem;height:5.5rem}
+.tile.f{transition:transform .15s}.tile.f:focus{transform:scale(1.03)}
+.live.f,.live.f:focus{grid-row:span 2;background:linear-gradient(160deg,#f59e0b,#e0475b)}
+.live svg{width:8rem;height:8rem}
+.mov.f,.mov.f:focus{background:linear-gradient(145deg,#14b8a6,#066653)}
+.ser.f,.ser.f:focus{background:linear-gradient(145deg,#38a3f5,#2743b8)}
+.acts{grid-column:span 2;display:grid;grid-template-columns:repeat(3,1fr);gap:1.1rem}
+.acts .tile{font-size:1.05rem;background:#1c3d47}.acts svg{width:2.6rem;height:2.6rem;color:#ffc247}
+.browse{flex:1;min-height:0;display:flex;gap:1.2rem}
+.side{width:19rem;flex:none;overflow:auto;display:flex;flex-direction:column;gap:.25rem}
+.side button{display:flex;justify-content:space-between;background:none;flex:none}
+.side .on{background:#2a5f68}
+.list{width:27rem;overflow:auto;display:flex;flex-direction:column;gap:.35rem}
+.ch{display:flex;gap:.8rem;align-items:center;flex:none}
+.ch img{width:3.4rem;height:2.4rem;object-fit:contain}
+.grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:.8rem;align-content:start}
+.poster{height:15rem;position:relative;overflow:hidden;padding:0}
+.poster img{position:absolute;width:100%;height:100%;object-fit:cover}
+.poster span{position:absolute;bottom:0;left:0;right:0;padding:.6rem;background:#0e2229d9;font-size:.85rem}
+.side-pre{flex:1;display:flex;flex-direction:column;gap:.8rem}
+#pre{aspect-ratio:16/9;background:#000;border-radius:.7rem;display:flex;align-items:center;justify-content:center}
+#v{position:fixed;background:#000;display:none;z-index:5}
+#v.full{left:0!important;top:0!important;width:100vw!important;height:100vh!important;z-index:20}
+#toast{position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:#fff;color:#0e2229;padding:.8rem 1.4rem;border-radius:.7rem;z-index:30;display:none}
+body.mobile{font-size:1rem;overflow:auto}
+.mobile{--m:1}body.mobile #app{height:auto;min-height:100vh;padding:1rem}
+.mobile .two,.mobile .browse{display:flex;flex-direction:column}
+.mobile .side,.mobile .list,.mobile .grid{width:auto;max-height:45vh;flex:none}
+.mobile header{flex-wrap:wrap}
+footer{display:flex;justify-content:space-between;font-size:.85rem;opacity:.8}
+@media(max-width:700px){html{font-size:14px}.home{display:flex;flex-direction:column;overflow:auto}.tile{flex:none;padding:1rem}}
+</style></head><body>
+<div id="app"></div><video id="v" autoplay playsinline></video><div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),v=$('#v');
+const get=(k,d)=>{try{return JSON.parse(localStorage['kite_'+k])}catch(e){return d}},put=(k,x)=>{try{localStorage['kite_'+k]=JSON.stringify(x)}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let acc=null,cache={},stack=[],hls,playing,timer;
+const ico=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I={live:ico('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 3l4 4 4-4M10 11v5l4-2.500z"/>'),movie:ico('<circle cx="12" cy="12" r="9"/><path d="M10 8v8l6-4z"/>'),series:ico('<path d="M4 10h16v10H4zM4 10l-1-4 15-3 1 4zM8 5l3 3M13 4l3 3"/>'),fav:ico('<path d="M12 3l2.7 5.7 6.3.8-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.8z"/>'),hist:ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),ref:ico('<path d="M20 8a8 8 0 10 0 8M20 3v5h-5"/>')};
+const LOGO=`<div class="logo"><svg viewBox="0 0 20 24"><path d="M10 0l10 9-10 15L0 9z" fill="#ffc247"/><path d="M10 0l10 9H10z" fill="#ff7a66"/></svg>Kite TV</div>`;
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e.t);e.t=setTimeout(()=>e.style.display='none',3500)}
+function btn(label,fn,cls='',parent){const b=document.createElement('button');b.className='f '+cls;b.innerHTML=label;b.onclick=fn;parent&&parent.append(b);return b}
+function el(cls,parent,html=''){const d=document.createElement('div');d.className=cls;d.innerHTML=html;parent.append(d);return d}
+function page(title){stop();app.innerHTML='';const h=document.createElement('header');h.innerHTML=LOGO+(title?`<h1>${title}</h1>`:'');app.append(h);if(title&&stack.length>1)btn('← Back',back,'',h);const m=document.createElement('main');app.append(m);return{h,m}}
+function go(fn,...a){stack.push([fn,a]);fn(...a);focusFirst()}
+function reset(fn){stack=[];go(fn)}
+function back(){if(v.classList.contains('full')){v.classList.remove('full');if(!$('#pre'))stop();return}if(stack.length>1){stack.pop();const[f,a]=stack.at(-1);f(...a);focusFirst()}else if(window.tizen)tizen.application.getCurrentApplication().exit()}
+function focusFirst(){($('main .side .on')||$('main .f')||$('.f'))?.focus()}
+
+function device(){const{m}=page(),c=el('center',m,'<h1>Choose your device</h1><p>This changes the layout.</p>');for(const d of['TV','Mobile'])btn(d,()=>{put('device',d);document.body.className=d=='Mobile'?'mobile':'';reset(add)},'',c)}
+function add(){const{m}=page('Add a playlist'),c=el('center',m),g=el('two',c);
+btn('Playlist link',()=>go(form,'m3u'),'',g);btn('Xtream Codes login',()=>go(form,'xc'),'',g);btn('Play one stream link',()=>go(form,'one'),'',g);btn('Saved users',()=>go(users),'',g);btn('Try the demo channels',()=>save({name:'Demo',type:'demo'}),'',c)}
+function form(t){const F={xc:[['name','Any name'],['user','Username'],['pass','Password'],['url','http://address:port']],m3u:[['name','Any name'],['url','Playlist URL (.m3u)']],one:[['url','Stream URL']]}[t];
+const{m}=page('Enter your details'),c=el('center',m),I={};for(const[k,p]of F){const i=document.createElement('input');i.className='f';i.placeholder=p;if(k=='pass')i.type='password';c.append(i);I[k]=i}
+if(t=='xc')btn('Show or hide password',()=>I.pass.type=I.pass.type=='text'?'password':'text','',c);
+btn(t=='one'?'Play':'Add user',()=>{const a={type:t};for(const k in I)a[k]=I[k].value.trim();if(F.some(([k])=>k!='name'&&!a[k]))return toast('Fill in every field');if(t=='one')return play(a.url,true);a.url=a.url.replace(/\/+$/,'');a.name=a.name||a.user||'Playlist';save(a)},'',c)}
+function save(a){a.id=Date.now();const u=get('users',[]).filter(x=>x.name!=a.name);u.push(a);put('users',u);login(a)}
+function login(a){acc=a;cache={};put('current',a.id);reset(home)}
+function users(){const{m}=page('Saved users'),c=el('center',m);const u=get('users',[]);if(!u.length)el('',c,'No users yet. Go back to add one.');for(const a of u){const g=el('two',c);btn(esc(a.name),()=>login(a),'',g);btn('Remove',()=>{put('users',u.filter(x=>x!=a));users();focusFirst()},'',g)}btn('Add new',()=>go(add),'',c)}
+
+const api=(q='')=>fetch(`${acc.url}/player_api.php?username=${encodeURIComponent(acc.user)}&password=${encodeURIComponent(acc.pass)}${q}`).then(r=>{if(!r.ok)throw 0;return r.json()});
+function parse(text){const o={live:[],movie:[],series:[]};let cur;for(let l of text.split('\n')){l=l.trim();if(l.startsWith('#EXTINF')){const a=k=>(l.match(new RegExp(k+'="([^"]*)"'))||[])[1];cur={name:l.slice(l.lastIndexOf(',')+1),cat:a('group-title')||'Other',img:a('tvg-logo')}}else if(l&&l[0]!='#'&&cur){cur.url=cur.id=l;o[/\/series\//.test(l)?'series':/\/movie\/|\.(mp4|mkv|avi)($|\?)/i.test(l)?'movie':'live'].push(cur);cur=null}}return o}
+const art=(n,i)=>{const h=(i*67)%360;return'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="hsl(${h},55%,32%)"/><circle cx="140" cy="90" r="70" fill="hsl(${h+40},75%,58%)"/><path d="M0 300L80 150l120 150z" fill="hsl(${h},60%,18%)"/></svg>`)};
+const DEMO={live:{News:['Morning News','World Report'],Kids:['Cartoon Corner','Story Time'],Sport:['Match Day','Outdoor Sport'],Films:['Classic Cinema','Family Films']},movie:{Family:['The Paper Boat','Lantern Hill','Snow Day'],Adventure:['North of the Map','The Last Ferry']},series:{Family:['Harbour Street','Little Explorers'],Comedy:['Flat Nine']}};
+function demo(k){let i=0;return Object.entries(DEMO[k]).flatMap(([cat,l])=>l.map(name=>({name,cat,id:'demo:'+name,url:'demo:'+name,img:art(name,++i),added:i})))}
+async function load(k){if(cache[k])return cache[k];let items,cats;
+if(acc.type=='xc'){const n={live:'live',movie:'vod',series:'series'}[k];const[c,s]=await Promise.all([api(`&action=get_${n}_categories`),api(`&action=get_${k=='live'?'live_streams':k=='movie'?'vod_streams':'series'}`)]);const p=`${encodeURIComponent(acc.user)}/${encodeURIComponent(acc.pass)}`;
+cats=c.map(x=>({id:x.category_id,name:x.category_name}));items=s.map(x=>({id:x.stream_id||x.series_id,name:x.name,cat:x.category_id,img:x.stream_icon||x.cover,added:+(x.added||x.last_modified||0),url:k=='series'?null:`${acc.url}/${k}/${p}/${x.stream_id}.${k=='live'?'m3u8':x.container_extension||'mp4'}`}))}
+else{let all;if(acc.type=='demo')all={live:demo('live'),movie:demo('movie'),series:demo('series')};else all=parse(await fetch(acc.url).then(r=>{if(!r.ok)throw 0;return r.text()}));
+items=all[k];cats=[...new Set(items.map(x=>x.cat))].map(n=>({id:n,name:n}))}
+return cache[k]={cats,items}}
+
+function home(){const{h,m}=page();el('',h,new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'}));btn('Search',()=>go(browse,'live',true),'',h);btn('Settings',()=>go(settings),'',h);btn('Switch user',()=>go(users),'',h);
+const g=el('home',m),tile=(k,t,sub,fn,c,p)=>btn(`${I[k]}<span>${t}</span>${sub?`<small>${sub}</small>`:''}`,fn,'tile '+c,p);
+tile('live','Live TV','Watch channels now',()=>go(browse,'live'),'live',g);tile('movie','Movies','Pick a film',()=>go(browse,'movie'),'mov',g);tile('series','Series','Shows and episodes',()=>go(browse,'series'),'ser',g);
+const a=el('acts',g);tile('fav','Favourite channels','',()=>go(browse,'live',false,'fav'),'',a);tile('hist','Recently watched','',()=>go(browse,'live',false,'hist'),'',a);tile('ref','Update channels','',()=>{cache={};toast('Channels will update when you open them')},'',a);
+const ft=document.createElement('footer');ft.innerHTML=`<span>Arrows move, OK chooses, Back goes back</span><span>Signed in as ${esc(acc.name)}</span>`;m.append(ft)}
+function settings(){const{m}=page('Settings'),c=el('center',m);btn('Change device type',()=>go(device),'',c);btn('Clear watch history',()=>{put('hist_'+acc.id,[]);toast('History cleared')},'',c);btn('Add another playlist',()=>go(add),'',c)}
+
+async function browse(k,search,start){const{h,m}=page({live:'Live TV',movie:'Movies',series:'Series'}[k]);const tok=m;el('',m,'Loading…');let d;
+try{d=await load(k)}catch(e){m.innerHTML='Could not load the playlist. Check the address, login and network, then go back and try again.';return}
+if(!tok.isConnected)return;m.innerHTML='';
+const q=document.createElement('input');q.className='f';q.placeholder='Search';q.style.width='18rem';h.append(q);
+const wrap=el('browse',m),side=el('side',wrap),out=el(k=='live'?'list':'grid',wrap);let cat=start||'fav',limit=200,info,edit=false;const eb=btn('☆ Choose favourites',()=>{edit=!edit;eb.innerHTML=edit?'✓ Done':'☆ Choose favourites';if(edit)toast('Press OK on anything to add or remove it')},'',h);
+if(k=='live'){const p=el('side-pre',wrap);el('',p,'Press OK to play. Press OK again for full screen.').id='pre';info=el('',p)}
+const fav=()=>get('fav_'+acc.id+k,[]),hist=()=>get('hist_'+acc.id,[]).filter(x=>x.kind==k);
+const pickList=c=>c=='all'?d.items:c=='fav'?d.items.filter(x=>fav().includes(x.id)):c=='hist'?hist():c=='new'?[...d.items].sort((a,b)=>b.added-a.added).slice(0,60):d.items.filter(x=>x.cat==c);
+const cats=[{id:'fav',name:'★ Favourites'},{id:'all',name:'All'},{id:'hist',name:k=='live'?'Channel history':'Continue watching'},...(k=='live'?[]:[{id:'new',name:'Recently added'}]),...d.cats];
+for(const c of cats){const b=btn(`<span>${esc(c.name)}</span><span>${pickList(c.id).length}</span>`,()=>{cat=c.id;limit=200;side.querySelector('.on')?.classList.remove('on');b.classList.add('on');draw()},c.id==cat?'on':'',side)}
+function draw(){out.innerHTML='';const s=q.value.toLowerCase(),l=pickList(cat).filter(x=>x.name.toLowerCase().includes(s));if(!l.length)el('',out,cat=='fav'&&!s?'No favourites yet. Choose “All”, then “Choose favourites” at the top.':'Nothing here yet. Try another category.');
+for(const x of l.slice(0,limit)){const img=x.img?`<img src="${esc(x.img)}" loading="lazy" alt="" onerror="this.remove()">`:'';const b=btn(k=='live'?img+(fav().includes(x.id)?'★ ':'')+esc(x.name):img+`<span>${fav().includes(x.id)?'★ ':''}${esc(x.name)}</span>`,()=>edit?star(x,b):open(x),k=='live'?'ch':'poster',out);b.item=x;b.kind=k;b.onfocus=()=>k=='live'&&epg(x)}
+if(l.length>limit)btn('Show more',()=>{limit+=200;draw()},'',out)}
+function star(x,b){const f=fav(),i=f.indexOf(x.id);i<0?f.push(x.id):f.splice(i,1);put('fav_'+acc.id+k,f);toast(i<0?'Added to favourites':'Removed from favourites');const t=b.querySelector('span')||b.lastChild;t.textContent=(i<0?'★ ':'')+x.name;side.querySelector('button span:last-child').textContent=f.length}
+async function epg(x){info.textContent=x.name;if(acc.type!='xc')return;try{const r=await api('&action=get_short_epg&limit=2&stream_id='+x.id);const t=r.epg_listings.map(e=>new TextDecoder().decode(Uint8Array.from(atob(e.title),c=>c.charCodeAt(0))));info.innerHTML=esc(x.name)+'<br>Now: '+esc(t[0]||'no guide')+'<br>Next: '+esc(t[1]||'no guide')}catch(e){}}
+function open(x){if(k=='series'&&!x.url)return go(episodes,x);remember(x,k);if(k=='live'){if(playing==x.url)v.classList.add('full');else play(x.url,false)}else play(x.url,true)}
+q.oninput=draw;draw();if(search)q.focus();else(side.querySelector('.on')||q).focus()}
+function remember(x,kind){const h=get('hist_'+acc.id,[]).filter(y=>y.id!=x.id);h.unshift({...x,kind});put('hist_'+acc.id,h.slice(0,40))}
+async function episodes(s){const{m}=page(esc(s.name)),l=el('side',m);l.style.width='100%';try{const r=await api('&action=get_series_info&series_id='+s.id);for(const[n,eps]of Object.entries(r.episodes))for(const e of eps)btn(esc(`Season ${n}, episode ${e.episode_num}: ${e.title}`),()=>{remember(s,'series');play(`${acc.url}/series/${encodeURIComponent(acc.user)}/${encodeURIComponent(acc.pass)}/${e.id}.${e.container_extension}`,true)},'',l);focusFirst()}catch(e){l.textContent='Could not load episodes. Go back and try again.'}}
+
+function play(url,full){stop();playing=url;v.style.display='block';v.classList.toggle('full',full);const r=$('#pre')?.getBoundingClientRect();if(r)Object.assign(v.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+if(url.startsWith('demo:')){const c=document.createElement('canvas');c.width=640;c.height=360;const x=c.getContext('2d');let n=0;const d=()=>{x.fillStyle=`hsl(${n++%360},45%,25%)`;x.fillRect(0,0,640,360);x.fillStyle='#fff';x.textAlign='center';x.font='bold 40px sans-serif';x.fillText(url.slice(5),320,180);x.font='20px sans-serif';x.fillText('Demo picture',320,220)};d();timer=setInterval(d,100);if(c.captureStream)v.srcObject=c.captureStream(10)}else if(/\.m3u8/i.test(url)&&!window.tizen&&window.Hls&&Hls.isSupported()){hls=new Hls();hls.loadSource(url);hls.attachMedia(v)}else v.src=url;v.play()?.catch(()=>{})}
+function stop(){clearInterval(timer);v.srcObject=null;hls?.destroy();hls=null;playing=null;v.pause();v.removeAttribute('src');v.load();v.style.display='none';v.classList.remove('full')}
+v.onerror=()=>playing&&toast('This stream could not be played');v.onclick=()=>v.classList.contains('full')?back():v.classList.add('full');
+
+function move(dx,dy){const a=document.activeElement,all=[...document.querySelectorAll('.f')];if(!all.includes(a))return focusFirst();const r=a.getBoundingClientRect();let best,score=1e9;
+for(const e of all){if(e==a)continue;const s=e.getBoundingClientRect();const gap=dx>0?s.left-r.right:dx<0?r.left-s.right:dy>0?s.top-r.bottom:r.top-s.bottom;if(gap<-4)continue;const off=dx?Math.abs(s.top+s.height/2-r.top-r.height/2):Math.max(0,s.left-r.right,r.left-s.right);const sc=gap+off*3;if(sc<score){score=sc;best=e}}
+best?.focus();best?.scrollIntoView({block:'nearest'})}
+document.addEventListener('keydown',e=>{const k=e.keyCode,a=document.activeElement,typing=a.tagName=='INPUT';
+if(k==10009||k==27||(k==8&&!typing)){e.preventDefault();return back()}
+if(v.classList.contains('full')){e.preventDefault();if([13,10252].includes(k))v.paused?v.play():v.pause();if(k==415)v.play();if(k==19)v.pause();if(k==413)back();if(k==37)v.currentTime-=10;if(k==39)v.currentTime+=30;return}
+if(k==405&&a.item){const key='fav_'+acc.id+a.kind,f=get(key,[]),i=f.indexOf(a.item.id);i<0?f.push(a.item.id):f.splice(i,1);put(key,f);return toast(i<0?'Added to favourites':'Removed from favourites')}
+if(k==70&&a.item)return document.dispatchEvent(Object.assign(new Event('keydown'),{keyCode:405}));
+const d={37:[-1,0],39:[1,0],38:[0,-1],40:[0,1]}[k];if(d&&!(typing&&d[0])){e.preventDefault();move(...d)}});
+try{['MediaPlayPause','MediaPlay','MediaPause','MediaStop','ColorF0Red','ColorF1Green','ColorF2Yellow'].forEach(k=>tizen.tvinputdevice.registerKey(k))}catch(e){}
+const dev=get('device');if(dev=='Mobile')document.body.className='mobile';
+acc=get('users',[]).find(u=>u.id==get('current'));
+reset(acc?home:dev?add:device);
+</script></body></html>
